@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data-Pipeline AI Assistant: live demo</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; min-height: 100vh;
+         display: flex; align-items: center; justify-content: center; background: #f6f7f9; color: #1d2330; }
+  main { max-width: 520px; margin: 24px; padding: 32px; background: #fff; border-radius: 12px;
+         box-shadow: 0 1px 4px rgba(0,0,0,.08); text-align: center; }
+  h1 { font-size: 1.3rem; margin: 0 0 12px; }
+  p { line-height: 1.5; margin: 8px 0; }
+  .spin { width: 40px; height: 40px; margin: 20px auto; border: 4px solid #dde2ea; border-top-color: #2f6fed;
+          border-radius: 50%; animation: s 1s linear infinite; }
+  .done .spin { display: none; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  #status { font-weight: 600; }
+  .links { margin-top: 20px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .links a { padding: 8px 14px; border-radius: 8px; text-decoration: none; border: 1px solid #2f6fed; color: #2f6fed; }
+  .links a.main { background: #2f6fed; color: #fff; }
+  small { color: #667085; }
+</style>
+</head>
+<body>
+<main id="box">
+  <h1>Data-Pipeline AI Assistant</h1>
+  <p>The live demo runs on Azure Container Apps and sleeps when nobody is using it, so it costs nothing while idle.
+     Waking it up now. This takes about a minute or two, and this page opens the demo by itself.</p>
+  <div class="spin" aria-hidden="true"></div>
+  <p id="status" role="status">Waking up the server… <span id="secs">0</span> s</p>
+  <div class="links">
+    <a id="open" class="main" href="https://deassist-api.bravewater-457fb342.eastasia.azurecontainerapps.io/docs">Open the API docs now</a>
+    <a href="https://github.com/mittalmayank842/de-assistant">View the code on GitHub</a>
+  </div>
+  <p><small>You'll be taken to the interactive API docs (FastAPI) as soon as the server answers.</small></p>
+</main>
+<script>
+  // The API sends no CORS headers, so use no-cors: the fetch resolves once the server answers at all
+  // and rejects (or is aborted) while the container is still starting.
+  const API = "https://deassist-api.bravewater-457fb342.eastasia.azurecontainerapps.io";
+  const status = document.getElementById("status"), secs = document.getElementById("secs");
+  const t0 = Date.now();
+  const tick = setInterval(() => { secs.textContent = Math.round((Date.now() - t0) / 1000); }, 1000);
+
+  async function ping(ms) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+    try { await fetch(API + "/health?t=" + Date.now(), { mode: "no-cors", cache: "no-store", signal: c.signal }); return true; }
+    catch (e) { return false; }
+    finally { clearTimeout(t); }
+  }
+
+  (async () => {
+    while (Date.now() - t0 < 180000) {
+      // A second quick answer means the container is really up, not just the load balancer replying.
+      if (await ping(45000) && await ping(10000)) {
+        clearInterval(tick);
+        document.getElementById("box").classList.add("done");
+        status.textContent = "Ready. Opening the API docs…";
+        location.href = API + "/docs";
+        return;
+      }
+      await new Promise(r => setTimeout(r, 2000));
+    }
+    clearInterval(tick);
+    document.getElementById("box").classList.add("done");
+    status.textContent = "It's taking longer than usual. Try the button below, or look at the code on GitHub.";
+  })();
+</script>
+</body>
+</html>
